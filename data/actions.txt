@@ -3,7 +3,6 @@
 #If the action succeeds, the action rules (this file) are evaluated using inference on the union of the action rules, the beliefs and the desires.
 #This is how possible postconditions are triggered. Note that you cannot form new intentions in this phase, so, world actions cannot be postconditions of actions!!!
 #Add your action postcondition rules below:
-
-goto(X,Y)>-currPosition(X)&+currPosition(Y)
-grab(X,I)>+keyInv(I)
-open(X,K)>-doorLocked(K)&-keySpotted(K)
+open(X,K)>-locked(K)&-hasKey(K)&~locked(K)
+grab(X,K)>-key(K)&+hasKey(K)&~hasKey(K)
+goto(X,Y)>-at(X)&+at(Y)&~visited(Y)
