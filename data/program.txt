@@ -8,10 +8,6 @@
 #The exception is the addition action, of which the predicate is added to the facts during inference.
 #Add your program rules below:
 
-at(X)&key(K)>_grab(X,K)
-at(X)&locked(K)&hasKey(K)>_open(X,K)
-at(X)&link(X,Y)&!visited(Y)>_goto(Y)
-
-locked(K)&!hasKey(K)>*hasKey(K)
-link(X,Y)&!visited(Y)>*visited(Y)
-hasKey(K)>*locked(K)
+currPosition(X)&haveKey(K)&lockedDoor(X,K)>open(X,K)
+currPosition(X)&keySpotted(X,K)>grab(X,K)
+currPosition(X)&link(X,Y)>goto(X, Y )

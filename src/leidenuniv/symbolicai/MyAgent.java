@@ -12,17 +12,8 @@ public class MyAgent extends Agent {
 
 	@Override
 	public KB forwardChain(KB kb) {
-		//This method should perform a forward chaining on the kb given as argument, until no new facts are added to the KB.
-		//It starts with an empty list of facts. When ready, it returns a new KB of ground facts (bounded).
-		//The resulting KB includes all deduced predicates, actions, additions and deletions, and goals.
-		//These are then processed by processFacts() (which is already implemented for you)
-		//HINT: You should assume that forwardChain only allows *bound* predicates to be added to the facts list for now.
-
-
-
 		HashMap<String, Predicate> factslist = new HashMap<String, Predicate>();
 		Collection<Predicate> preds = new Vector<Predicate>();
-
 		for(Sentence sent: kb.rules()) {
 			for(Predicate p: sent.conclusions) {
 				if(p.bound() && !preds.contains(p) && sent.conditions.size() == 0) {
@@ -36,17 +27,18 @@ public class MyAgent extends Agent {
 		while(!preds.isEmpty()){
 			for(Sentence sent: kb.rules()){
 				Vector<Predicate> conditions = new Vector<>(sent.conditions);
-
 				Collection<HashMap<String, String>> collection = new HashSet<>();
 				HashMap<String, String> substitutions = new HashMap<>();
-				boolean foundSubstitution = findAllSubstitions(collection, substitutions, conditions, factslist);
-				if(foundSubstitution){
+				boolean goodsubsitutions = findAllSubstitions(collection, substitutions, conditions, factslist);
+				if(goodsubsitutions){
 					for(HashMap<String, String> sub: collection){ // for each substitution
-						for(Predicate conclusion: sent.conclusions){
-							Predicate substitution = substitute(conclusion, sub);
-							if(!factslist.containsKey(substitution.toString()) && !preds.contains(substitution)) {
-								preds.add(substitution);// add the inferred conclusion to our collection of preds .
-								factslist.put(substitution.toString(), substitution);
+						for(Predicate c: sent.conclusions){
+							Predicate sub2 = substitute(c, sub);
+							String sub2string = sub2.toString();
+							if(!factslist.containsKey(sub2string) && !preds.contains(sub2)) {
+								factslist.put(sub2string, sub2);
+								preds.add(sub2);// add conclusion
+
 							}
 						}
 					}
@@ -60,114 +52,75 @@ public class MyAgent extends Agent {
 	public boolean findAllSubstitions(Collection <HashMap<String,String>>allSubstitutions,HashMap<String,String>substitution,Vector<Predicate>
 												conditions,HashMap<String,Predicate>facts){
 
-		if (conditions.size () == 0) { 
-			// all conditions met , so we have a subtitition .
-			 allSubstitutions.add(substitution);
-			 return true ;
-			 }
+		if(conditions.isEmpty()){
+			allSubstitutions.add(substitution);
+			return !allSubstitutions.isEmpty();
+		}
 		
-		 Predicate temp = conditions.remove (0) ; // take one condition
+		 Predicate condition = conditions.get(0);
 		
-		 // fill in the known values for the variables of the take condition .
-		 Predicate temp2 = substitute (temp , substitution );
+		 // fill in the known substitutions.
+		 Predicate result = substitute (condition,substitution);
 		
-		 if (temp2.neg) {
-			 if (temp2.bound ()) {
-				
-				 // set negation to false , which allows us to use the toString for the hashmap .
-				 temp2.neg = false ;
-				 if (facts.get (temp2.toString ()) != null) {
-					 // the negated predicate is found as a fact thus the negation is false .
-					
-					 conditions.add(0,temp);
-					 // add back to the conditions list when bubbling up.
+		 if (result.neg) {
+			 if (result.bound ()) {
+				 result.neg = false ;
+				 if (facts.get (result.toString ()) != null) {
 					 return false ;
 					 }
 				
-				// not found as fact , thus continue checking the other conditions.
+
 				findAllSubstitions(allSubstitutions,substitution,conditions,facts);
-				conditions.add (0,temp ); // add back to the conditions list when bubbling up.
 				return true ;
 								}
-						// temp2 is not fully bounded .
+			 // result should not be bounded.
 			for (Predicate fact : facts.values ()) {
-				HashMap < String,String > myList = unifiesWith (temp2,fact );
-				if (myList == null) { // we can not substitute,thus the negated predicate is true .
-					continue ;
-					}// if we found a list for our (partially bounded) predicate temp2 it means that
-				// we found a substitution for which this predicate is true ( and thus the negation is false )
-				// and so all conditions can not be true .
-				conditions.add(0,temp ); // add back to the conditions list when bubbling up.
-				return false ;
+				HashMap < String,String > myList = unifiesWith (result,fact );
+				if (myList != null) { // we can not substitute,thus the negated predicate is true .
+					findAllSubstitions(allSubstitutions,substitution,conditions,facts);
+					}
 				}
-			// We could not verify that our predicate is true,thus the negation holds for
-			// all facts known .
-			findAllSubstitions(allSubstitutions,substitution,conditions,facts);
-			conditions.add (0,temp ); // add back to the conditions list when bubbling up.
+
 			return true;
 			}
+
+		 // predicate =(X,Y)
+		 else if (result.eql) { // if condition is X == Y
+			 if (result.eql()) {
+				 // after substitution the equals holds for the known constants .
+				 findAllSubstitions(allSubstitutions, substitution, conditions, facts);
+			 }
+		 }
 				// predicate !=(X,Y)
-		if (temp2.not) { // if condition is X != Y
-			if (temp2.not ()) { // after substitution the not equal holds for the known constants .
-				findAllSubstitions(allSubstitutions,substitution,conditions,facts);
-				conditions.add (0,temp ); // add back to the conditions list when bubbling up.
-				return true ;
-				} else {
-				conditions.add (0,temp ); // add back to the conditions list when bubbling up.
-				return false ;
-						}
-			}
-				// predicate =(X,Y)
-		if (temp2.eql) { // if condition is X == Y
-			if (temp2.eql ()) {
-				// after substitution the equals holds for the known constants .
-				findAllSubstitions (allSubstitutions,substitution,conditions,facts );
-				conditions.add(0,temp );
-				// add back to the conditions list when bubbling up.
-				return true ;
-				} else {
-				conditions.add (0,temp );
-				// add back to the conditions list when bubbling up.
+		else if (result.not) { // if condition is X != Y
+			 if (result.not()) {
+				 findAllSubstitions(allSubstitutions, substitution, conditions, facts);
+			 }
+		 }
+
+
+		if (result.bound ()) {
+			if (facts.get (result.toString ()) == null) { // if not in fact	KB return false ;
 				return false ;
 				}
-			}
-				// we fully bounded temp2 with our substitution,thus this should be a fact in
-		// our
-		// fact KB.
-		if (temp2.bound ()) {
-			if (facts.get (temp2.toString ()) == null) { // if not in fact	KB return false ;
-				conditions.add (0,temp ); // add back to the conditions list	when bubbling up.
-				return false ;
-				}
-			// in fact KB,thus we can continue .
-			findAllSubstitions (allSubstitutions,substitution,conditions
-					, facts );
-			conditions.add (0,temp ); // add back to the conditions list when bubbling up.
+			//fact  in KB .
+			findAllSubstitions (allSubstitutions,substitution,conditions,facts);
 			return true ;
 			}
 		for (Predicate fact : facts.values ()) {
-			HashMap < String,String > result = unifiesWith (temp2,fact ); // try to make temp2 fully bounded .
-			if (result != null) { // unification is possible
-				result.putAll (substitution ); // Add the given substitution list to the newly created list
-				findAllSubstitions (allSubstitutions,result,conditions ,
+			HashMap<String,String> resultFullyBounded = unifiesWith (result,fact ); // try to make result fully bounded .
+			if (resultFullyBounded != null) { // unification is possible
+				resultFullyBounded.putAll (substitution ); // Add the given substitution list to the newly created list
+				findAllSubstitions(allSubstitutions,resultFullyBounded,conditions ,
 						facts);
 				}
 			}
-		conditions.add (0,temp ); 
-		 // add back to the conditions list when bubbling up.
 		return allSubstitutions.size () > 0;
 		}
 
 
 	@Override
 	public HashMap<String, String> unifiesWith(Predicate p, Predicate f) { // Done
-		//Returns the valid substitution for which p predicate unifies with f
-		//You may assume that Predicate f is fully bound (i.e., it has no variables anymore)
-		//The result can be an empty substitution, if no subst is needed to unify p with f (e.g., if p an f contain the same constants or do not have any terms)
-		//Please note because f is bound and p potentially contains the variables, unifiesWith is NOT symmetrical
-		//So: unifiesWith("human(X)","human(joost)") returns X=joost, while unifiesWith("human(joost)","human(X)") returns null
-		//If no subst is found it returns null
-
 		HashMap<String, String> results = new HashMap<>();
 		Vector<Term> pTerms = p.getTerms();
 		Vector<Term> fTerms = f.getTerms();
@@ -180,16 +133,16 @@ public class MyAgent extends Agent {
 			}
 		}
 
-		int i = 0;
-		int j = 0;
+		int index = 0;
+		int index2 = 0;
 
 		// Handling of negation
 		if(p.neg && Objects.equals(p.getName(), f.getName())){
 			for(Term pT: pTerms){
-				if(Objects.equals(pT.toString(), fTerms.get(j).toString())){
+				if(Objects.equals(pT.toString(), fTerms.get(index2).toString())){
 					return null;
 				} else {
-					j++;
+					index2++;
 				}
 			}
 			return results;
@@ -200,12 +153,12 @@ public class MyAgent extends Agent {
 		// Normal unifies with without negation handling.
 		if(Objects.equals(p.getName(), f.getName())) {
 			for(Term pT: pTerms){
-				if(!pT.var && (!Objects.equals(pT.toString(), fTerms.get(i).toString()))){
+				if(!pT.var && (!Objects.equals(pT.toString(), fTerms.get(index).toString()))){
 					return null;
-				} if(!Objects.equals(pT.toString(), fTerms.get(i).toString())) {
-					results.put(pT.toString(), fTerms.get(i).toString());
+				} if(!Objects.equals(pT.toString(), fTerms.get(index).toString())) {
+					results.put(pT.toString(), fTerms.get(index).toString());
 				}
-				i++;
+				index++;
 			}
 			return results;
 		} else { return null; }
@@ -213,9 +166,6 @@ public class MyAgent extends Agent {
 
 	@Override
 	public Predicate substitute(Predicate old, HashMap<String, String> s) { // Done
-		// Substitutes all variable terms in predicate <old> for values in substitution <s>
-		//(only if a key is present in s matching the variable name of course)
-		//Use Term.substitute(s)
 		Predicate term = new Predicate (old.toString());
 		if(s == null) { return null; }
 
@@ -231,11 +181,6 @@ public class MyAgent extends Agent {
 
 	@Override
 	public Plan idSearch(int maxDepth, KB kb, Predicate goal) {
-		//The main iterative deepening loop
-		//Returns a plan, when the depthFirst call returns a plan for depth d.
-		//Ends at maxDepth
-		//Predicate goal is the goal predicate to find a plan for.
-		//Return null if no plan is found.
 		for(int i = 0; i < maxDepth; i++){
 			Plan plan = depthFirst(i, 0 , kb, goal, new Plan());
 			if(plan != null && plan.size() > 0){
@@ -247,13 +192,6 @@ public class MyAgent extends Agent {
 
 	@Override
 	public Plan depthFirst(int maxDepth, int depth, KB state, Predicate goal, Plan partialPlan) {
-		//Performs a depthFirst search for a plan to get to Predicate goal
-		//Is a recursive function, with each call a deeper action in the plan, building up the partialPlan
-		//Caps when maxDepth=depth
-		//Returns (bubbles back through recursion) the plan when the state entails the goal predicate
-		//Returns null if capped or if there are no (more) actions to perform in one node (state)
-		//HINT: make use of think() and act() using the local state for the node in the search you are in.
-
 		if (depth == maxDepth) {
 			return null;
 		}
@@ -267,8 +205,6 @@ public class MyAgent extends Agent {
 		if (localState.contains(goal)) {
 			return new Plan();
 		}
-
-
 
 
 		for (Sentence sentence : localState.rules()) {
